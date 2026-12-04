@@ -25,7 +25,7 @@ NumHai generate_num_hai(array<uint8_t, 9> s)
 {
     NumHai ans{};
     for (auto idx: s) {
-        if (idx == 255) {
+        if (idx == HaiType::NO_HAI) {   // NO_HAI 是 253，不是 255
             break;
         }
         if (idx > 8) {

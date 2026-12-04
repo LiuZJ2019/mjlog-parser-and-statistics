@@ -20,6 +20,16 @@
 
 ### 版本
 
+#### v1.3.0
+
+- 新增立直目标牌统计（`RICHI_TARGET_STAT`），共四个入口，均以第 9 巡立直为前提：
+  - `stats_richi_target_raw`：原始听率，按 12 条目标牌断言（无筋/半筋/筋/两筋）筛选
+  - `stats_richi_target_order`：手顺，先切 X 再切 Y（比较首次切出巡目）
+  - `stats_richi_target_outer`：外侧，第 1-8 巡切过 X，并附"从未打过 X"的对照
+  - `stats_richi_target_round_declare`：宣言牌，按立直宣言牌分组（1-5 + 赤5）
+- 口径说明见 `doc/richi_target_stat.md`，出表脚本见 `tool/print_richi_target_table.py`
+- `stats.ipynb` 移动到 `tool/` 目录
+
 #### v1.2.2
 
 - 将副露计算放到手牌行为里，为后续副露/和牌分析做准备
@@ -186,7 +196,7 @@ convert_xml_to_hskmjlog time: 258.65s
 ```
 Data loaded success. Games: 178897
 Data load time: 2.09623s
-do_stats_algorithm success. Algorithm: 94
+do_stats_algorithm success. Algorithm: 101
 do_stats_algorithm time: 4.29476s
 ```
 
@@ -194,7 +204,8 @@ do_stats_algorithm time: 4.29476s
 
 ### 功能3：结果分析
 
-`stats.ipynb`文件编写了输出的`output/output.json`文件的使用demo，没有做适配，但是python代码很好懂，如果想用稍微改改就行
+- `tool/print_richi_target_table.py`：读取 `output/output.json` 中的四个立直目标牌统计，直接打印 markdown 表格（含标准误标记），用法 `python tool/print_richi_target_table.py output/output.json`
+- `tool/stats.ipynb`：输出的 `output/output.json` 的使用 demo，没有做适配，但是 python 代码很好懂，如果想用稍微改改就行
 
 
 

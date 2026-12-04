@@ -31,7 +31,8 @@ using std::variant;
 #define JSON_TYPE_LIST          \
     X(NUM_OCCUR_TIME)           \
     X(NUM_TO_MEAN_STD_SAMPLE)   \
-    X(BIT_SET_TO_OCCUR_TIME)
+    X(BIT_SET_TO_OCCUR_TIME)    \
+    X(RICHI_TARGET_STAT)
 
 enum class JsonOutputDataType {
 #define X(name) name,
@@ -39,10 +40,24 @@ enum class JsonOutputDataType {
 #undef X
 };
 
+// 立直目标牌（待牌）统计结果，一条记录对应一个分组
+struct RichiTargetStat {
+    int32_t denominator;    // 分母：满足筛选条件的样本数
+    int32_t numerator;      // 分子：其中立直时待牌包含目标牌的样本数
+    double rate;            // numerator / denominator
+    double param1;          // 顺序第一张（无顺序要求时为唯一一张）的平均切出巡目
+    double param2;          // 顺序第二张的平均切出巡目（无顺序要求时无效）
+    bool has_param1;        // param1 是否有效
+    bool has_param2;        // param2 是否有效
+};
+
+using RichiTargetStatMap = map<string, RichiTargetStat>;
+
 using JsonOutputData = variant<
     map<int32_t, int32_t>,
     map<int32_t, map<int32_t, int32_t> >,
-    map<int32_t, map<uint64_t, int32_t> >
+    map<int32_t, map<uint64_t, int32_t> >,
+    RichiTargetStatMap
 >;
 
 struct JsonContainer {

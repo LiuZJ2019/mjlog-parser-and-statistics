@@ -127,6 +127,32 @@ string JsonContainer::to_json_string<JsonOutputDataType::BIT_SET_TO_OCCUR_TIME>(
     return ans;
 }
 
+template<>
+string JsonContainer::to_json_string<JsonOutputDataType::RICHI_TARGET_STAT>(const JsonOutputData &data) const
+{
+    string ans;
+    ans += "{\n";
+    vector<string> vec_string;
+    for (const auto &[k, stat]: std::get<RichiTargetStatMap>(data)) {
+        string s;
+        s += R"(      ")" + k + R"(": { "denominator": )" + to_string(stat.denominator);
+        s += R"(, "numerator": )" + to_string(stat.numerator);
+        s += R"(, "rate": )" + to_string(stat.rate);
+        if (stat.has_param1) {
+            s += R"(, "param1": )" + to_string(stat.param1);
+        }
+        if (stat.has_param2) {
+            s += R"(, "param2": )" + to_string(stat.param2);
+        }
+        s += " }";
+        vec_string.emplace_back(std::move(s));
+    }
+    ans += StringJoin(vec_string, ",\n");
+    ans += "\n";
+    ans += "    }";
+    return ans;
+}
+
 string JsonContainer::to_json_string() const
 {
     map<string, int32_t> cnt;

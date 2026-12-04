@@ -4,6 +4,7 @@
 #include <filesystem>   // 新增：用于路径校验与拼接
 #include "parser/mjlog_tenpai.h"
 #include "parser/mjlog_stats_algorithm.h"
+#include "parser/mjlog_stats_algorithm_richi_target.h"
 #include "util/json_util.h"
 
 using namespace std;
@@ -203,6 +204,11 @@ void do_stats_algorithm(const MjlogGameContainer &container, const string &path)
     EXECUTE_STATS(stats_be_chased_richi_n_ryuukyoku_rate, NUM_TO_MEAN_STD_SAMPLE)
 
     EXECUTE_STATS(stats_richi_tenpai_content, BIT_SET_TO_OCCUR_TIME)
+
+    EXECUTE_STATS(stats_richi_target_raw, RICHI_TARGET_STAT)
+    EXECUTE_STATS(stats_richi_target_order, RICHI_TARGET_STAT)
+    EXECUTE_STATS(stats_richi_target_outer, RICHI_TARGET_STAT)
+    EXECUTE_STATS(stats_richi_target_round_declare, RICHI_TARGET_STAT)
 
     auto stats_end = steady_clock::now();
     auto stats_us = duration_cast<microseconds>(stats_end - stats_start).count();

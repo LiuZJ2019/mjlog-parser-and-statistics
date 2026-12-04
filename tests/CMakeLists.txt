@@ -26,7 +26,8 @@ function(add_test_module MODULE_NAME)
             tinyxml2
             )
     target_include_directories(${TEST_EXE} PRIVATE ${CMAKE_SOURCE_DIR}/src)
-    add_test(NAME ${TEST_EXE} COMMAND $<TARGET_FILE:${TEST_EXE}>)
+    add_test(NAME ${TEST_EXE} COMMAND $<TARGET_FILE:${TEST_EXE}>
+            WORKING_DIRECTORY $<TARGET_FILE_DIR:${TEST_EXE}>)
     add_custom_command(TARGET ${TEST_EXE} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_CURRENT_SOURCE_DIR}/data
@@ -57,7 +58,8 @@ target_link_libraries(test_all
         )
 target_include_directories(test_all PRIVATE ${CMAKE_SOURCE_DIR}/src)
 
-add_test(NAME test_all COMMAND $<TARGET_FILE:test_all>)
+add_test(NAME test_all COMMAND $<TARGET_FILE:test_all>
+        WORKING_DIRECTORY $<TARGET_FILE_DIR:test_all>)
 
 add_custom_command(TARGET test_all POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
