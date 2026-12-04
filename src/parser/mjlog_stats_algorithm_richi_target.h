@@ -4,7 +4,7 @@
  * @copyright   Copyright (c) 2026, Hasaki. All rights reserved.
  * @license     MIT License (see LICENSE file for details)
  * @author      间宫羽咲sama (Hasaki)
- * @date        2026-05-05
+ * @date        2026-12-04
  * @version     1.0.0
  * @details     原始/手顺/外侧/宣言牌四个入口，立直巡目固定第 9 巡
  */
@@ -25,6 +25,8 @@ DECLARE_FUNC_RICHI_TARGET_STAT(stats_richi_target_raw)                          
 DECLARE_FUNC_RICHI_TARGET_STAT(stats_richi_target_order)                        // 带手顺（先X后Y）
 DECLARE_FUNC_RICHI_TARGET_STAT(stats_richi_target_outer)                        // 外侧（早巡打过X）
 DECLARE_FUNC_RICHI_TARGET_STAT(stats_richi_target_round_declare)                // 宣言牌
+DECLARE_FUNC_RICHI_TARGET_STAT(stats_richi_target_ura)                          // 里筋
+DECLARE_FUNC_RICHI_TARGET_STAT(stats_richi_target_condition)                    // 打过X条件下的raw
 
 }   // namespace Hasaki
 

@@ -20,6 +20,16 @@
 
 ### 版本
 
+#### v1.3.1
+
+- 补全立直目标牌统计的查询覆盖：
+  - `stats_richi_target_outer` 新增 `4>3`、`5>4`、`0>4`（2/3/3 行），key 144 → 216
+  - `stats_richi_target_round_declare` 的宣言牌从 1-5+赤5 扩展到 1-9+赤5，key 51 → 94
+- 新增里筋统计 `stats_richi_target_ura`：4 对（5→1、0→1、6→2、7→3）× 5 口径（纯里筋 / 未打 A·B / 打过 A / 打过 B / 全体）= 20 key
+- 新增条件统计 `stats_richi_target_condition`：打过 X（1-5、0、6-9）及全体 × raw 12 组 = 106 key；与断言矛盾的格子不生成，全体行等于 raw
+- 查询总数 375 → 616，算法总数 97 → 103；v1.3.0 已有 key 的分子/分母数值不变
+- `doc/richi_target_stat.md` 与 `tool/print_richi_target_table.py` 同步更新
+
 #### v1.3.0
 
 - 新增立直目标牌统计（`RICHI_TARGET_STAT`），共四个入口，均以第 9 巡立直为前提：

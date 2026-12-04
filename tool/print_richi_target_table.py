@@ -25,11 +25,16 @@ OUTER = [("2", "1", "non_suji_1"), ("2", "1", "suji_1"),
          ("3", "1", "non_suji_1"), ("3", "1", "suji_1"),
          ("3", "2", "non_suji_2"), ("3", "2", "suji_2"),
          ("4", "2", "non_suji_2"), ("4", "2", "suji_2"),
+         ("4", "3", "non_suji_3"), ("4", "3", "suji_3"),
          ("5", "1", "non_suji_1"), ("5", "1", "suji_1"),
          ("0", "1", "non_suji_1"), ("0", "1", "suji_1"),
          ("5", "3", "non_suji_3"), ("5", "3", "suji_3"),
-         ("0", "3", "non_suji_3"), ("0", "3", "suji_3")]
-DECLS = ["1", "2", "3", "4", "5", "0"]
+         ("0", "3", "non_suji_3"), ("0", "3", "suji_3"),
+         ("5", "4", "non_suji_4"), ("5", "4", "half_suji_4a"), ("5", "4", "half_suji_4b"),
+         ("0", "4", "non_suji_4"), ("0", "4", "half_suji_4a"), ("0", "4", "half_suji_4b")]
+DECLS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+URA_PAIRS = [("5", "1", 2, 3), ("0", "1", 2, 3), ("6", "2", 3, 4), ("7", "3", 4, 5)]
+CONDS = ["1", "2", "3", "4", "5", "0", "6", "7", "8", "9", "all"]
 
 
 def se_pp(n, k):
@@ -93,6 +98,30 @@ def main(path):
     print(row(["**全体**"] + [cell(raw[g]) for g in GROUPS]))
     for d in DECLS:
         print(row([d] + [cell(decl.get("decl%s|%s" % (d, g))) for g in GROUPS]))
+
+    ura = data["stats_richi_target_ura"]
+    print("\n## ura：里筋（20 种：4 对 × 5 口径）\n")
+    print("A/B = 目标牌 +1/+2（5→1、0→1 为 2/3；6→2 为 3/4；7→3 为 4/5）；早巡 = 立直宣言前。\n")
+    print(row(["对", "口径", "分母", "分子", "听率"]))
+    print(row(["---"] * 5))
+    for x, t, a, b in URA_PAIRS:
+        base = "ura_%s>%s" % (x, t)
+        for cat, lab in (("pure", "纯里筋"), ("noAB", "未打%d/%d" % (a, b)),
+                         ("cutA", "打过%d" % a), ("cutB", "打过%d" % b), ("all", "全体")):
+            v = ura.get("%s|%s" % (base, cat))
+            if not v:
+                print("| %s→%s | %s |  |  |  |" % (x, t, lab))
+            else:
+                print("| %s→%s | %s | %d | %d | %s |" % (x, t, lab, v["denominator"], v["numerator"], cell(v)))
+
+    cond = data["stats_richi_target_condition"]
+    print("\n## condition：打过 X 前提下的 raw 听率（11 × 12）\n")
+    print("行 = 打过的牌（0=赤5，all=全体即 raw）；空 = 与目标牌断言矛盾。\n")
+    print(row(["打过X"] + [CN[g] for g in GROUPS]))
+    print(row(["---"] * (len(GROUPS) + 1)))
+    for c in CONDS:
+        cells = [cell(cond.get("cond_%s|%s" % (c, g))) for g in GROUPS]
+        print(row(["全体" if c == "all" else c] + cells))
 
 
 if __name__ == "__main__":

@@ -73,6 +73,7 @@ struct RichiTargetQuery {
     int8_t declaration = -1;                // 断言立直宣言牌，37 索引，-1 表示不作要求
     int8_t exact_first_turn = -1;           // first 的切出巡目，-1 表示不作要求
     int8_t not_cut = -1;                    // 断言该牌从未被切出（37 索引），-1 表示不作要求
+    int8_t must_cut = -1;                   // 断言该牌至少切出过一次（37 索引，含宣言牌），-1 表示不作要求
     bool dora_must_differ_from_suit = true; // 首张表宝牌指示牌须与 order_suit 不同花色
     uint8_t order_suit = 0;                 // 与宝牌比较用的花色，由对称扩展按场景设置
     uint8_t exact_richi_turn = 9;           // 立直巡目（精确匹配）
@@ -170,8 +171,15 @@ bool match_target_prefix(const RoundTracer &tracer, const RichiTargetQuery &quer
             return false;                         // 如 "131" 不算先3后1
         }
     }
-    if (query.not_cut >= 0 && (cuts37[query.not_cut] != HaiType::NO_HAI || declaration37 == query.not_cut)) {
+    if (query.not_cut >= 0 &&
+        (cuts37[query.not_cut] != HaiType::NO_HAI ||
+         declaration37 == static_cast<uint8_t>(query.not_cut))) {
         return false;                             // 断言该牌从未切出（含宣言牌）
+    }
+    if (query.must_cut >= 0 &&
+        (cuts37[query.must_cut] == HaiType::NO_HAI &&
+         declaration37 != static_cast<uint8_t>(query.must_cut))) {
+        return false;                             // 断言该牌至少切出过一次（含宣言牌）
     }
     if (query.exact_first_turn >= 0 && turn_first != query.exact_first_turn) {
         return false;                             // first 的切出巡目必须匹配
@@ -224,6 +232,7 @@ vector<RichiTargetQuery> expand_target_query(const RichiTargetQuery &base)
             query.second = map_hai(base.second);
             query.declaration = map_hai(base.declaration);
             query.not_cut = map_hai(base.not_cut);
+            query.must_cut = map_hai(base.must_cut);
             query.target = static_cast<uint8_t>(map_hai(base.target));
             query.order_suit = suit;
             query.must_not_have = map_hai_vec(base.must_not_have);
@@ -414,14 +423,17 @@ void build_order_queries(vector<RichiTargetQuery> &queries, vector<string> &keys
 void build_outer_queries(vector<RichiTargetQuery> &queries, vector<string> &keys)
 {
     static const uint8_t singles[][2] = {
-        {1, 4}, {1, 10},   // 打过2，目标1：无筋1 / 筋1
-        {2, 4}, {2, 10},   // 打过3，目标1
-        {2, 3}, {2, 9},    // 打过3，目标2：无筋2 / 筋2
-        {3, 3}, {3, 9},    // 打过4，目标2
-        {4, 4}, {4, 10},   // 打过5，目标1
-        {9, 4}, {9, 10},   // 打过0，目标1
-        {4, 2}, {4, 8},    // 打过5，目标3：无筋3 / 筋3
-        {9, 2}, {9, 8},    // 打过0，目标3
+        {1, 4}, {1, 10},        // 打过2，目标1：无筋1 / 筋1
+        {2, 4}, {2, 10},        // 打过3，目标1
+        {2, 3}, {2, 9},         // 打过3，目标2：无筋2 / 筋2
+        {3, 3}, {3, 9},         // 打过4，目标2
+        {3, 2}, {3, 8},         // 打过4，目标3：无筋3 / 筋3
+        {4, 4}, {4, 10},        // 打过5，目标1
+        {9, 4}, {9, 10},        // 打过0，目标1
+        {4, 2}, {4, 8},         // 打过5，目标3：无筋3 / 筋3
+        {9, 2}, {9, 8},         // 打过0，目标3
+        {4, 1}, {4, 6}, {4, 7}, // 打过5，目标4：无筋4 / 半筋4A / 半筋4B
+        {9, 1}, {9, 6}, {9, 7}, // 打过0，目标4
     };
     for (const auto &single: singles) {
         const auto hai = static_cast<int8_t>(single[0]);
@@ -444,10 +456,10 @@ void build_outer_queries(vector<RichiTargetQuery> &queries, vector<string> &keys
 }
 
 
-// 宣言牌：按立直宣言牌分组（1-5 + 赤5）
+// 宣言牌：按立直宣言牌分组（1-9 + 赤5）
 void build_declare_queries(vector<RichiTargetQuery> &queries, vector<string> &keys)
 {
-    static const uint8_t declarations[] = {0, 1, 2, 3, 4, 9};
+    static const uint8_t declarations[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
     for (auto decl: declarations) {
         for (size_t g = 0; g < TARGET_GROUP_COUNT; ++ g) {
             if (contains_hai(g_target_groups[g].forbid, aka_as_five(decl))) {
@@ -456,6 +468,87 @@ void build_declare_queries(vector<RichiTargetQuery> &queries, vector<string> &ke
             add_query(queries, keys, g, -1, -1, static_cast<int8_t>(decl), -1,
                       "decl" + hai_name(static_cast<int8_t>(decl)) + "|" + g_target_groups[g].name);
         }
+    }
+}
+
+
+// 里筋：宣言牌 X 与目标牌 T 的关系（X = T + 4；T=1 时 X=5/0）
+//   pure = 宣言 X + 无筋T（不额外限制相邻牌）
+//   noAB = 宣言 X + 无筋T + 早巡未打 A/B（A=T+1, B=T+2）
+//   cutA = 宣言 X + 无筋T + 早巡打过 A
+//   cutB = 宣言 X + 无筋T + 早巡打过 B
+//   all  = 全体无筋T（不限宣言牌）
+void build_ura_queries(vector<RichiTargetQuery> &queries, vector<string> &keys)
+{
+    struct UraPair {
+        uint8_t decl;                       // 37 索引（9 = 赤5）
+        size_t group;                       // non_suji_T
+        uint8_t a;                          // 34 索引
+        uint8_t b;                          // 34 索引
+    };
+    static const UraPair pairs[] = {
+        {4, 4, 1, 2},                       // 5>1：non_suji_1，相邻 2/3
+        {9, 4, 1, 2},                       // 0>1：赤5>1
+        {5, 3, 2, 3},                       // 6>2：non_suji_2，相邻 3/4
+        {6, 2, 3, 4},                       // 7>3：non_suji_3，相邻 4/5
+    };
+    static const char *cats[] = {"pure", "noAB", "cutA", "cutB", "all"};
+    for (const auto &p: pairs) {
+        const auto &g = g_target_groups[p.group];
+        const string prefix = "ura_" + hai_name(static_cast<int8_t>(p.decl)) + ">" +
+                              to_string(static_cast<int32_t>(g.target) + 1) + "|";
+        for (size_t c = 0; c < 5; ++ c) {
+            RichiTargetQuery query;
+            query.must_not_have = g.forbid;
+            query.must_have = g.must;
+            query.target = g.target;
+            if (c == 0) {                   // pure
+                query.declaration = static_cast<int8_t>(p.decl);
+            } else if (c == 1) {            // noAB
+                query.declaration = static_cast<int8_t>(p.decl);
+                query.must_not_have.push_back(p.a);
+                query.must_not_have.push_back(p.b);
+            } else if (c == 2) {            // cutA
+                query.declaration = static_cast<int8_t>(p.decl);
+                query.must_have.push_back(p.a);
+            } else if (c == 3) {            // cutB
+                query.declaration = static_cast<int8_t>(p.decl);
+                query.must_have.push_back(p.b);
+            }                               // c == 4: all
+            queries.emplace_back(std::move(query));
+            keys.push_back(prefix + cats[c]);
+        }
+    }
+}
+
+
+// 条件：打过 X 前提下的 raw 12 组听率（X=1..5,0,6..9；另加全体=raw）
+// 与目标牌断言矛盾的格子不生成（例如无筋5 与 打过5）
+void build_condition_queries(vector<RichiTargetQuery> &queries, vector<string> &keys)
+{
+    static const int8_t conds[] = {0, 1, 2, 3, 4, 9, 5, 6, 7, 8};  // 1,2,3,4,5,0,6,7,8,9
+    for (auto cut: conds) {
+        for (size_t g = 0; g < TARGET_GROUP_COUNT; ++ g) {
+            if (contains_hai(g_target_groups[g].forbid,
+                             aka_as_five(static_cast<uint8_t>(cut)))) {
+                continue;                       // 与目标牌断言矛盾
+            }
+            RichiTargetQuery query;
+            query.must_not_have = g_target_groups[g].forbid;
+            query.must_have = g_target_groups[g].must;
+            query.target = g_target_groups[g].target;
+            query.must_cut = cut;
+            queries.emplace_back(std::move(query));
+            keys.push_back("cond_" + hai_name(cut) + "|" + g_target_groups[g].name);
+        }
+    }
+    for (size_t g = 0; g < TARGET_GROUP_COUNT; ++ g) {          // 全体 = raw
+        RichiTargetQuery query;
+        query.must_not_have = g_target_groups[g].forbid;
+        query.must_have = g_target_groups[g].must;
+        query.target = g_target_groups[g].target;
+        queries.emplace_back(std::move(query));
+        keys.push_back("cond_all|" + string(g_target_groups[g].name));
     }
 }
 
@@ -517,6 +610,24 @@ RichiTargetStatMap stats_richi_target_round_declare(const MjlogGameContainer &co
     vector<RichiTargetQuery> queries;
     vector<string> keys;
     build_declare_queries(queries, keys);
+    return run_target_queries(container, queries, keys);
+}
+
+
+RichiTargetStatMap stats_richi_target_ura(const MjlogGameContainer &container)
+{
+    vector<RichiTargetQuery> queries;
+    vector<string> keys;
+    build_ura_queries(queries, keys);
+    return run_target_queries(container, queries, keys);
+}
+
+
+RichiTargetStatMap stats_richi_target_condition(const MjlogGameContainer &container)
+{
+    vector<RichiTargetQuery> queries;
+    vector<string> keys;
+    build_condition_queries(queries, keys);
     return run_target_queries(container, queries, keys);
 }
 

@@ -209,6 +209,8 @@ void do_stats_algorithm(const MjlogGameContainer &container, const string &path)
     EXECUTE_STATS(stats_richi_target_order, RICHI_TARGET_STAT)
     EXECUTE_STATS(stats_richi_target_outer, RICHI_TARGET_STAT)
     EXECUTE_STATS(stats_richi_target_round_declare, RICHI_TARGET_STAT)
+    EXECUTE_STATS(stats_richi_target_ura, RICHI_TARGET_STAT)
+    EXECUTE_STATS(stats_richi_target_condition, RICHI_TARGET_STAT)
 
     auto stats_end = steady_clock::now();
     auto stats_us = duration_cast<microseconds>(stats_end - stats_start).count();
