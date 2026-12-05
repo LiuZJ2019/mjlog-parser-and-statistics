@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把 output.json 里的 stats_richi_target_* 打印成 markdown 表格。
 
-用法：python doc/print_richi_target_table.py output/output.json
+用法：python tool/print_richi_target_table.py output/output.json
 
 数值为百分数，保留 2 位并省略 %；标准误用 Agresti-Coull 估计，按
 SE>0.5 / >1 / >2 分别标 * / ** / ***（k=0 时不会退化成 0）。
@@ -12,11 +12,12 @@ import sys
 
 GROUPS = ["non_suji_5", "non_suji_4", "non_suji_3", "non_suji_2", "non_suji_1",
           "half_suji_5a", "half_suji_4a", "half_suji_4b",
-          "suji_3", "suji_2", "suji_1", "double_suji_5"]
+          "suji_3", "suji_2", "suji_1", "double_suji_5", "double_suji_4"]
 CN = {"non_suji_5": "无筋5", "non_suji_4": "无筋4", "non_suji_3": "无筋3",
       "non_suji_2": "无筋2", "non_suji_1": "无筋1", "half_suji_5a": "半筋5A",
       "half_suji_4a": "半筋4A", "half_suji_4b": "半筋4B", "suji_3": "筋3",
-      "suji_2": "筋2", "suji_1": "筋1", "double_suji_5": "两筋5"}
+      "suji_2": "筋2", "suji_1": "筋1", "double_suji_5": "两筋5",
+      "double_suji_4": "两筋4"}
 
 ORDER = ["3>1", "4>1", "5>1", "0>1", "4>2", "5>2", "0>2", "6>2",
          "4>3", "5>3", "0>3", "6>3", "7>3", "1>3", "1>4", "2>4", "3>4",
@@ -30,8 +31,10 @@ OUTER = [("2", "1", "non_suji_1"), ("2", "1", "suji_1"),
          ("0", "1", "non_suji_1"), ("0", "1", "suji_1"),
          ("5", "3", "non_suji_3"), ("5", "3", "suji_3"),
          ("0", "3", "non_suji_3"), ("0", "3", "suji_3"),
-         ("5", "4", "non_suji_4"), ("5", "4", "half_suji_4a"), ("5", "4", "half_suji_4b"),
-         ("0", "4", "non_suji_4"), ("0", "4", "half_suji_4a"), ("0", "4", "half_suji_4b")]
+         ("5", "4", "non_suji_4"), ("5", "4", "half_suji_4a"),
+         ("5", "4", "half_suji_4b"), ("5", "4", "double_suji_4"),
+         ("0", "4", "non_suji_4"), ("0", "4", "half_suji_4a"),
+         ("0", "4", "half_suji_4b"), ("0", "4", "double_suji_4")]
 DECLS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
 URA_PAIRS = [("5", "1", 2, 3), ("0", "1", 2, 3), ("6", "2", 3, 4), ("7", "3", 4, 5)]
 CONDS = ["1", "2", "3", "4", "5", "0", "6", "7", "8", "9", "all"]
@@ -115,7 +118,7 @@ def main(path):
                 print("| %s→%s | %s | %d | %d | %s |" % (x, t, lab, v["denominator"], v["numerator"], cell(v)))
 
     cond = data["stats_richi_target_condition"]
-    print("\n## condition：打过 X 前提下的 raw 听率（11 × 12）\n")
+    print("\n## condition：打过 X 前提下的 raw 听率（11 × 13）\n")
     print("行 = 打过的牌（0=赤5，all=全体即 raw）；空 = 与目标牌断言矛盾。\n")
     print(row(["打过X"] + [CN[g] for g in GROUPS]))
     print(row(["---"] * (len(GROUPS) + 1)))

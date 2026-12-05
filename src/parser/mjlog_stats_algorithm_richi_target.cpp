@@ -22,9 +22,9 @@ namespace {
 // 目标牌断言：立直前切牌不得含 forbid、必须含 must，且待牌包含 target，不区分赤5（赤5 视为 5）
 struct TargetGroup {
     const char *name;
-    vector<uint8_t> forbid;                 // 切过的牌不能包含这些
-    vector<uint8_t> must;                   // 切过的牌必须包含这些
-    uint8_t target;                         // 待牌必须包含这张
+    vector<uint8_t> forbid;                 // 不得出现的牌，花色内 0-8
+    vector<uint8_t> must;                   // 必须出现的牌，花色内 0-8
+    uint8_t target;                         // 待牌必须包含这张，花色内 0-8
 };
 
 // 牌坐标：0-8（程序域） = 1-9（牌谱域），9（程序域） = 赤5（牌谱域）。
@@ -46,6 +46,7 @@ const TargetGroup g_target_groups[] = {
     {"suji_2",        {1},       {4},    1},   // 筋2：不包含 2，包含 5
     {"suji_1",        {0},       {3},    0},   // 筋1：不包含 1，包含 4
     {"double_suji_5", {4},       {1, 7}, 4},   // 两筋5：不包含 5，包含 2,8
+    {"double_suji_4", {3},       {0, 6}, 3},   // 两筋4：不包含 4，包含 1,7
 };
 constexpr size_t TARGET_GROUP_COUNT = sizeof(g_target_groups) / sizeof(g_target_groups[0]);
 
@@ -65,8 +66,8 @@ uint8_t raw_to_hai37(uint8_t hai136)
 
 // 对称扩展前的查询
 struct RichiTargetQuery {
-    vector<uint8_t> must_not_have;          // 立直前切牌(含宣言牌)中不得出现，34 索引
-    vector<uint8_t> must_have;              // 立直前切牌(含宣言牌)中必须出现过，34 索引
+    vector<uint8_t> must_not_have;          // 禁牌：构建时花色内 0-8，展开后为 34 索引
+    vector<uint8_t> must_have;              // 必牌：构建时花色内 0-8，展开后为 34 索引（含宣言牌）
     uint8_t target = 0;                     // 目标牌，34 索引
     int8_t first = -1;                      // 顺序第一张，37 索引，-1 表示不作要求
     int8_t second = -1;                     // 顺序第二张，37 索引，-1 表示无顺序要求
@@ -74,8 +75,8 @@ struct RichiTargetQuery {
     int8_t exact_first_turn = -1;           // first 的切出巡目，-1 表示不作要求
     int8_t not_cut = -1;                    // 断言该牌从未被切出（37 索引），-1 表示不作要求
     int8_t must_cut = -1;                   // 断言该牌至少切出过一次（37 索引，含宣言牌），-1 表示不作要求
-    bool dora_must_differ_from_suit = true; // 首张表宝牌指示牌须与 order_suit 不同花色
-    uint8_t order_suit = 0;                 // 与宝牌比较用的花色，由对称扩展按场景设置
+    bool dora_must_differ_from_suit = true; // 所有入口：首张表宝牌指示牌须与目标牌花色不同
+    uint8_t order_suit = 0;                 // 目标牌花色（历史命名），由对称扩展按场景设置
     uint8_t exact_richi_turn = 9;           // 立直巡目（精确匹配）
 };
 
@@ -423,17 +424,17 @@ void build_order_queries(vector<RichiTargetQuery> &queries, vector<string> &keys
 void build_outer_queries(vector<RichiTargetQuery> &queries, vector<string> &keys)
 {
     static const uint8_t singles[][2] = {
-        {1, 4}, {1, 10},        // 打过2，目标1：无筋1 / 筋1
-        {2, 4}, {2, 10},        // 打过3，目标1
-        {2, 3}, {2, 9},         // 打过3，目标2：无筋2 / 筋2
-        {3, 3}, {3, 9},         // 打过4，目标2
-        {3, 2}, {3, 8},         // 打过4，目标3：无筋3 / 筋3
-        {4, 4}, {4, 10},        // 打过5，目标1
-        {9, 4}, {9, 10},        // 打过0，目标1
-        {4, 2}, {4, 8},         // 打过5，目标3：无筋3 / 筋3
-        {9, 2}, {9, 8},         // 打过0，目标3
-        {4, 1}, {4, 6}, {4, 7}, // 打过5，目标4：无筋4 / 半筋4A / 半筋4B
-        {9, 1}, {9, 6}, {9, 7}, // 打过0，目标4
+        {1, 4}, {1, 10},                    // 打过2，目标1：无筋1 / 筋1
+        {2, 4}, {2, 10},                    // 打过3，目标1
+        {2, 3}, {2, 9},                     // 打过3，目标2：无筋2 / 筋2
+        {3, 3}, {3, 9},                     // 打过4，目标2
+        {3, 2}, {3, 8},                     // 打过4，目标3：无筋3 / 筋3
+        {4, 4}, {4, 10},                    // 打过5，目标1
+        {9, 4}, {9, 10},                    // 打过0，目标1
+        {4, 2}, {4, 8},                     // 打过5，目标3：无筋3 / 筋3
+        {9, 2}, {9, 8},                     // 打过0，目标3
+        {4, 1}, {4, 6}, {4, 7}, {4, 12},    // 打过5，目标4：无筋4 / 半筋4A / 半筋4B / 两筋4
+        {9, 1}, {9, 6}, {9, 7}, {9, 12},    // 打过0，目标4
     };
     for (const auto &single: singles) {
         const auto hai = static_cast<int8_t>(single[0]);
@@ -522,7 +523,7 @@ void build_ura_queries(vector<RichiTargetQuery> &queries, vector<string> &keys)
 }
 
 
-// 条件：打过 X 前提下的 raw 12 组听率（X=1..5,0,6..9；另加全体=raw）
+// 条件：打过 X 前提下的 raw 13 组听率（X=1..5,0,6..9；另加全体=raw）
 // 与目标牌断言矛盾的格子不生成（例如无筋5 与 打过5）
 void build_condition_queries(vector<RichiTargetQuery> &queries, vector<string> &keys)
 {

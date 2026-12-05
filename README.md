@@ -20,6 +20,15 @@
 
 ### 版本
 
+#### v1.3.2
+
+- 修复：补全立直目标牌统计缺失的 `double_suji_4`（两筋4）断言：
+  - 目标 4、不包含 4、必须包含 1 和 7
+  - `raw` 12 → 13 组；`order` 168 → 188、`outer` 216 → 234、`declare` 94 → 103、`condition` 106 → 116
+  - `outer` 同步补 `5>4`、`0>4` 的 `double_suji_4` 对照
+- 查询总数 616 → 674；算法总数仍为 103；v1.3.1 已有 key 的分子/分母数值不变
+- `doc/richi_target_stat.md` 与 `tool/print_richi_target_table.py` 同步更新
+
 #### v1.3.1
 
 - 补全立直目标牌统计的查询覆盖：
