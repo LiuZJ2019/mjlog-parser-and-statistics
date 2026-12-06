@@ -32,6 +32,18 @@ using AllTenHai = array<uint8_t, 16>;
 
 const uint8_t TEN_PAI_YAO13 = 0xfe;
 
+// 听牌类型（与立直目标牌统计的 7 分类一致）
+enum class TenPaiWaitType : uint8_t {
+    TWO_SIDED = 0,      // 两面
+    THREE_SIDED = 1,    // 三面
+    SHANPON = 2,        // 双碰
+    TANKI_A = 3,        // 单骑A：七对/国士单骑（两杯口也归此）
+    TANKI_B = 4,        // 单骑B：一般型单骑
+    BAD = 5,            // 其余单张（愚型）
+    COMPOSITE = 6,      // 复合型
+    INVALID = 7,        // 错误/异常：待牌集合为空
+};
+
 array<uint8_t, 4> flatten_meld(uint16_t meld);
 bool is_aka_dora(uint8_t hai);
 // 副露类型判定，必须与 flatten_meld 的优先级链一致：CHI > PON > KA_KAN > PEI > AN_KAN/MIN_KAN
@@ -158,6 +170,8 @@ struct TenPaiCheck {
     static void preprocess();
     // Attention: must execute TenPaiCheck::preprocess before!
     static AllTenHai get_all_ten_pai(const HaiMsg &hai);
+    // 输入已算好的待牌集合和手牌，返回听牌类型（不修改入参）
+    static TenPaiWaitType get_wait_type(const AllTenHai &ten_pai, const HaiMsg &hai);
 
     static bool check_agari_3n_a0(const uint8_t hai[9]);
     static bool check_agari_3n_a2(const uint8_t hai[9]);

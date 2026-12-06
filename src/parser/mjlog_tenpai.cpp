@@ -10,9 +10,13 @@
  */
 #include "mjlog_tenpai.h"
 #include <mutex>
+#include <algorithm>
+#include <vector>
 
 
 namespace Hasaki {
+
+using std::vector;
 
 
 uint32_t NumHaiHash(const NumHai &hai)
@@ -222,6 +226,227 @@ uint8_t TenPaiCheck::get_ten_pai_pair7(const Hasaki::HaiMsg &hai)
         throw runtime_error("unexpect case in TenPaiCheck::get_ten_pai_pair7");
     }
     return type1_idx;
+}
+
+
+namespace {
+
+vector<uint8_t> collect_wait_tiles(const AllTenHai &ten_pai)
+{
+    vector<uint8_t> waits;
+    for (uint8_t i = 0; i < 16 && ten_pai[i] != HaiType::NO_HAI; ++ i) {
+        waits.push_back(ten_pai[i]);
+    }
+    return waits;
+}
+
+
+// 减牌后：每个花色的序数牌分别为 3n / 3n+2，分别用 a0 / a2 判定。
+// 字牌不参与判定（入参手牌已通过听牌检验）。
+bool check_after_remove(const HaiMsg &hai, const array<uint8_t, 34> &removed)
+{
+    array<uint8_t, 34> cnt{};
+    for (uint8_t i = 0; i < 34; ++ i) {
+        if (hai.all_hai[i] < removed[i]) {
+            return false;
+        }
+        cnt[i] = hai.all_hai[i] - removed[i];
+    }
+    for (uint8_t suit = 0; suit < 3; ++ suit) {
+        uint8_t hai9[9];
+        uint32_t total = 0;
+        for (uint8_t j = 0; j < 9; ++ j) {
+            hai9[j] = cnt[suit * 9 + j];
+            total += hai9[j];
+        }
+        if (total == 0) {
+            continue;
+        }
+        if (total % 3 == 0) {
+            if (!TenPaiCheck::check_agari_3n_a0(hai9)) {
+                return false;
+            }
+        } else if (total % 3 == 2) {
+            if (!TenPaiCheck::check_agari_3n_a2(hai9)) {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+
+// 减牌后要求所有花色都是 3n（全 a0）
+bool check_after_remove_all_melds(const HaiMsg &hai, const array<uint8_t, 34> &removed)
+{
+    array<uint8_t, 34> cnt{};
+    for (uint8_t i = 0; i < 34; ++ i) {
+        if (hai.all_hai[i] < removed[i]) {
+            return false;
+        }
+        cnt[i] = hai.all_hai[i] - removed[i];
+    }
+    for (uint8_t suit = 0; suit < 3; ++ suit) {
+        uint8_t hai9[9];
+        uint32_t total = 0;
+        for (uint8_t j = 0; j < 9; ++ j) {
+            hai9[j] = cnt[suit * 9 + j];
+            total += hai9[j];
+        }
+        if (total % 3 != 0) {
+            return false;
+        }
+        if (total > 0 && !TenPaiCheck::check_agari_3n_a0(hai9)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+
+bool try_two_sided(const vector<uint8_t> &waits, const HaiMsg &hai)
+{
+    if (waits.size() != 2) {
+        return false;
+    }
+    uint8_t a = waits[0];
+    uint8_t b = waits[1];
+    if (a > b) {
+        std::swap(a, b);
+    }
+    if (a >= 27 || b >= 27 || a / 9 != b / 9 || b != a + 3) {
+        return false;
+    }
+    const uint8_t x1 = static_cast<uint8_t>(a + 1);
+    const uint8_t x2 = static_cast<uint8_t>(a + 2);
+    if (hai.all_hai[x1] == 0 || hai.all_hai[x2] == 0) {
+        return false;
+    }
+    array<uint8_t, 34> removed{};
+    removed[x1] = 1;
+    removed[x2] = 1;
+    return check_after_remove(hai, removed);
+}
+
+
+bool try_three_sided(const vector<uint8_t> &waits, const HaiMsg &hai)
+{
+    if (waits.size() != 3) {
+        return false;
+    }
+    vector<uint8_t> v = waits;
+    std::sort(v.begin(), v.end());
+    const uint8_t a = v[0];
+    if (a >= 27 || v[1] != a + 3 || v[2] != a + 6 || v[1] / 9 != a / 9 || v[2] / 9 != a / 9) {
+        return false;
+    }
+    array<uint8_t, 34> removed{};
+    for (uint8_t i = 1; i <= 5; ++ i) {
+        const uint8_t x = static_cast<uint8_t>(a + i);
+        if (hai.all_hai[x] == 0) {
+            return false;
+        }
+        removed[x] = 1;
+    }
+    return check_after_remove(hai, removed);
+}
+
+
+bool try_shanpon(const vector<uint8_t> &waits, const HaiMsg &hai)
+{
+    if (waits.size() != 2) {
+        return false;
+    }
+    const uint8_t a = waits[0];
+    const uint8_t b = waits[1];
+    if (hai.all_hai[a] < 2 || hai.all_hai[b] < 2) {
+        return false;
+    }
+    array<uint8_t, 34> removed{};
+    removed[a] = 2;
+    removed[b] = 2;
+    return check_after_remove_all_melds(hai, removed);
+}
+
+
+// 多面单骑：对每个 wait 分别减 1 张，剩余都必须全是 3n（a0）；
+// 要求全部 wait 都满足。
+bool try_multi_single(const vector<uint8_t> &waits, const HaiMsg &hai)
+{
+    if (waits.size() != 2 && waits.size() != 3) {
+        return false;
+    }
+    vector<uint8_t> v = waits;
+    std::sort(v.begin(), v.end());
+    if (v[0] >= 27 || v[0] / 9 != v[1] / 9) {
+        return false;
+    }
+    if (waits.size() == 2) {
+        if (v[1] != v[0] + 3) {
+            return false;
+        }
+    } else {
+        if (v[1] != v[0] + 3 || v[2] != v[0] + 6 || v[2] / 9 != v[0] / 9) {
+            return false;
+        }
+    }
+    for (auto w: waits) {
+        if (hai.all_hai[w] == 0) {
+            return false;
+        }
+        array<uint8_t, 34> removed{};
+        removed[w] = 1;
+        if (!check_after_remove_all_melds(hai, removed)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+}   // namespace
+
+
+TenPaiWaitType TenPaiCheck::get_wait_type(const AllTenHai &ten_pai, const HaiMsg &hai)
+{
+    const vector<uint8_t> waits = collect_wait_tiles(ten_pai);
+    if (waits.empty()) {
+        return TenPaiWaitType::INVALID;
+    }
+    if (waits.size() == 1) {
+        const uint8_t w = waits[0];
+        // 单骑A：七对/国士单骑（两杯口也归 A）
+        if (hai.meld_cnt == 0 &&
+            (get_ten_pai_pair7(hai) == w || get_ten_pai_yao13(hai) == w)) {
+            return TenPaiWaitType::TANKI_A;
+        }
+        // 单骑B：手牌含待牌，减一张后全为 3n
+        if (hai.all_hai[w] >= 1) {
+            array<uint8_t, 34> removed{};
+            removed[w] = 1;
+            if (check_after_remove_all_melds(hai, removed)) {
+                return TenPaiWaitType::TANKI_B;
+            }
+        }
+        return TenPaiWaitType::BAD;
+    }
+    if (waits.size() == 2) {
+        if (try_two_sided(waits, hai) || try_multi_single(waits, hai)) {
+            return TenPaiWaitType::TWO_SIDED;
+        }
+        if (try_shanpon(waits, hai)) {
+            return TenPaiWaitType::SHANPON;
+        }
+        return TenPaiWaitType::COMPOSITE;
+    }
+    if (waits.size() == 3) {
+        if (try_three_sided(waits, hai) || try_multi_single(waits, hai)) {
+            return TenPaiWaitType::THREE_SIDED;
+        }
+        return TenPaiWaitType::COMPOSITE;
+    }
+    return TenPaiWaitType::COMPOSITE;
 }
 
 void AppendNumHaiToAllTenHai(AllTenHai &all_hai, NumHai num_hai)

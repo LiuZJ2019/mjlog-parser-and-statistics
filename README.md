@@ -20,6 +20,29 @@
 
 ### 版本
 
+#### v1.3.3
+
+- 新增立直目标牌“听牌类型”统计，六个入口各对应一个 `*_wait_type`：
+  - `stats_richi_target_raw_wait_type`
+  - `stats_richi_target_order_wait_type`
+  - `stats_richi_target_outer_wait_type`
+  - `stats_richi_target_round_declare_wait_type`
+  - `stats_richi_target_ura_wait_type`
+  - `stats_richi_target_condition_wait_type`
+- 七分类：两面 / 三面 / 双碰 / 单骑A / 单骑B / 愚型 / 复合型
+- 新增 `TenPaiCheck::get_wait_type(AllTenHai, HaiMsg)` 分类接口：
+  - 两面：`X,X+3` 原形状，或逐张减 `X/X+3` 后全 3n（多面单骑）
+  - 三面：`X,X+3,X+6`，同样保留原形状 + 多面单骑
+  - 双碰：两个待牌各至少 2 枚，各减 2 枚后全 3n
+  - 单骑A：七对/国士单骑（两杯口也归 A）
+  - 单骑B：手牌含待牌，减 1 后全 3n
+  - 愚型：其余单张
+  - 复合型：其余；国士 13 面归复合型
+  - 空待牌返回 `INVALID`（正常数据中不应出现）
+- JSON 输出总样本 + 七类样本数；表格只输出绝对听率（保留 1 位小数），每类统计为“原表 + 七类表”
+- 算法总数 103 → 109
+- `doc/richi_target_stat.md` 与 `tool/print_richi_target_table.py` 同步更新
+
 #### v1.3.2
 
 - 修复：补全立直目标牌统计缺失的 `double_suji_4`（两筋4）断言：

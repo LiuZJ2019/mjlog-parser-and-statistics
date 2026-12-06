@@ -32,7 +32,8 @@ using std::variant;
     X(NUM_OCCUR_TIME)           \
     X(NUM_TO_MEAN_STD_SAMPLE)   \
     X(BIT_SET_TO_OCCUR_TIME)    \
-    X(RICHI_TARGET_STAT)
+    X(RICHI_TARGET_STAT)        \
+    X(RICHI_TARGET_WAIT_TYPE_STAT)
 
 enum class JsonOutputDataType {
 #define X(name) name,
@@ -53,11 +54,26 @@ struct RichiTargetStat {
 
 using RichiTargetStatMap = map<string, RichiTargetStat>;
 
+// 立直目标牌（待牌）的听牌类型统计：总样本 + 七类命中样本数
+struct RichiTargetWaitTypeStat {
+    int32_t denominator;    // 满足筛选条件的总样本数
+    int32_t two_sided;      // 两面
+    int32_t three_sided;    // 三面
+    int32_t shanpon;        // 双碰
+    int32_t tanki_a;        // 单骑A（七对/国士）
+    int32_t tanki_b;        // 单骑B（一般型）
+    int32_t bad;            // 其余单张（愚型）
+    int32_t composite;      // 复合型
+};
+
+using RichiTargetWaitTypeStatMap = map<string, RichiTargetWaitTypeStat>;
+
 using JsonOutputData = variant<
     map<int32_t, int32_t>,
     map<int32_t, map<int32_t, int32_t> >,
     map<int32_t, map<uint64_t, int32_t> >,
-    RichiTargetStatMap
+    RichiTargetStatMap,
+    RichiTargetWaitTypeStatMap
 >;
 
 struct JsonContainer {

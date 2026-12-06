@@ -28,6 +28,16 @@ DECLARE_FUNC_RICHI_TARGET_STAT(stats_richi_target_round_declare)                
 DECLARE_FUNC_RICHI_TARGET_STAT(stats_richi_target_ura)                          // 里筋
 DECLARE_FUNC_RICHI_TARGET_STAT(stats_richi_target_condition)                    // 打过X条件下的raw
 
+#define DECLARE_FUNC_RICHI_TARGET_WAIT_TYPE_STAT(func_name)  \
+RichiTargetWaitTypeStatMap func_name(const MjlogGameContainer &container);
+
+DECLARE_FUNC_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_raw_wait_type)
+DECLARE_FUNC_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_order_wait_type)
+DECLARE_FUNC_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_outer_wait_type)
+DECLARE_FUNC_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_round_declare_wait_type)
+DECLARE_FUNC_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_ura_wait_type)
+DECLARE_FUNC_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_condition_wait_type)
+
 }   // namespace Hasaki
 
 #endif //HASAKI_MJLOG_PARSER_PARSER_MJLOG_STATS_ALGORITHM_RICHI_TARGET_H_

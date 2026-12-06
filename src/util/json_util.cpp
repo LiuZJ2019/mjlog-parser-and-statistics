@@ -153,6 +153,31 @@ string JsonContainer::to_json_string<JsonOutputDataType::RICHI_TARGET_STAT>(cons
     return ans;
 }
 
+template<>
+string JsonContainer::to_json_string<JsonOutputDataType::RICHI_TARGET_WAIT_TYPE_STAT>(const JsonOutputData &data) const
+{
+    string ans;
+    ans += "{\n";
+    vector<string> vec_string;
+    for (const auto &[k, stat]: std::get<RichiTargetWaitTypeStatMap>(data)) {
+        string s;
+        s += R"(      ")" + k + R"(": { "denominator": )" + to_string(stat.denominator);
+        s += R"(, "two_sided": )" + to_string(stat.two_sided);
+        s += R"(, "three_sided": )" + to_string(stat.three_sided);
+        s += R"(, "shanpon": )" + to_string(stat.shanpon);
+        s += R"(, "tanki_a": )" + to_string(stat.tanki_a);
+        s += R"(, "tanki_b": )" + to_string(stat.tanki_b);
+        s += R"(, "bad": )" + to_string(stat.bad);
+        s += R"(, "composite": )" + to_string(stat.composite);
+        s += " }";
+        vec_string.emplace_back(std::move(s));
+    }
+    ans += StringJoin(vec_string, ",\n");
+    ans += "\n";
+    ans += "    }";
+    return ans;
+}
+
 string JsonContainer::to_json_string() const
 {
     map<string, int32_t> cnt;

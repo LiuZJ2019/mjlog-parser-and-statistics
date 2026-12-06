@@ -87,6 +87,7 @@ struct RichiTargetSample {
     uint8_t turn_first;                     // first 的最早切出巡目（不作要求时为 0）
     uint8_t turn_second;                    // second 的最早切出巡目（无 second 时为 0）
     bool wait_target;                       // 立直时待牌是否包含 target
+    uint8_t wait_type;                      // 听牌类型，未听 target 时为 255
 };
 
 
@@ -125,6 +126,48 @@ struct RichiTargetAcc {
         stat.param1 = cnt_turn_first > 0 ? static_cast<double>(sum_turn_first) / cnt_turn_first : 0.0;
         stat.has_param2 = cnt_turn_second > 0;
         stat.param2 = cnt_turn_second > 0 ? static_cast<double>(sum_turn_second) / cnt_turn_second : 0.0;
+        return stat;
+    }
+};
+
+
+// 听牌类型累加器：总样本 + 七类命中样本数
+struct RichiTargetWaitTypeAcc {
+    int32_t denominator = 0;
+    int32_t two_sided = 0;
+    int32_t three_sided = 0;
+    int32_t shanpon = 0;
+    int32_t tanki_a = 0;
+    int32_t tanki_b = 0;
+    int32_t bad = 0;
+    int32_t composite = 0;
+
+    void add(const RichiTargetSample &sample)
+    {
+        ++ denominator;
+        switch (sample.wait_type) {
+            case static_cast<uint8_t>(TenPaiWaitType::TWO_SIDED):   ++ two_sided; break;
+            case static_cast<uint8_t>(TenPaiWaitType::THREE_SIDED): ++ three_sided; break;
+            case static_cast<uint8_t>(TenPaiWaitType::SHANPON):     ++ shanpon; break;
+            case static_cast<uint8_t>(TenPaiWaitType::TANKI_A):     ++ tanki_a; break;
+            case static_cast<uint8_t>(TenPaiWaitType::TANKI_B):     ++ tanki_b; break;
+            case static_cast<uint8_t>(TenPaiWaitType::BAD):         ++ bad; break;
+            case static_cast<uint8_t>(TenPaiWaitType::COMPOSITE):   ++ composite; break;
+            default: break;                                         // 未听 target
+        }
+    }
+
+    RichiTargetWaitTypeStat finalize() const
+    {
+        RichiTargetWaitTypeStat stat{};
+        stat.denominator = denominator;
+        stat.two_sided = two_sided;
+        stat.three_sided = three_sided;
+        stat.shanpon = shanpon;
+        stat.tanki_a = tanki_a;
+        stat.tanki_b = tanki_b;
+        stat.bad = bad;
+        stat.composite = composite;
         return stat;
     }
 };
@@ -319,12 +362,15 @@ vector<RichiTargetSample> collect_target_samples(const MjlogGameContainer &conta
                     // 立直时必为13张；命中的查询共享同一次听牌计算
                     if (!hits.empty() && hai_cnt + 3 * hand.meld_cnt == 13) {
                         AllTenHai ten_pai = TenPaiCheck::get_all_ten_pai(hand);
+                        const uint8_t hand_wait_type =
+                            static_cast<uint8_t>(TenPaiCheck::get_wait_type(ten_pai, hand));
                         for (auto idx: hits) {
                             RichiTargetSample sample{};
                             sample.query_idx = idx;
                             sample.turn_first = turn_first[idx] < 0 ? 0 : static_cast<uint8_t>(turn_first[idx]);
                             sample.turn_second = turn_second[idx] < 0 ? 0 : static_cast<uint8_t>(turn_second[idx]);
                             sample.wait_target = has_ten_pai(ten_pai, queries[idx].target);
+                            sample.wait_type = sample.wait_target ? hand_wait_type : 255;
                             ans.emplace_back(sample);
                         }
                     }
@@ -576,6 +622,28 @@ RichiTargetStatMap run_target_queries(const MjlogGameContainer &container,
     return ans;
 }
 
+
+RichiTargetWaitTypeStatMap run_target_wait_type_queries(const MjlogGameContainer &container,
+                                                        const vector<RichiTargetQuery> &queries,
+                                                        const vector<string> &keys)
+{
+    vector<RichiTargetQuery> expanded;
+    expanded.reserve(queries.size() * SCENARIO_COUNT);
+    for (const auto &query: queries) {
+        auto one = expand_target_query(query);
+        expanded.insert(expanded.end(), one.begin(), one.end());
+    }
+    vector<RichiTargetWaitTypeAcc> accs(queries.size());
+    for (const auto &sample: collect_target_samples(container, expanded)) {
+        accs[sample.query_idx / SCENARIO_COUNT].add(sample);
+    }
+    RichiTargetWaitTypeStatMap ans;
+    for (size_t i = 0; i < keys.size(); ++ i) {
+        ans[keys[i]] = accs[i].finalize();
+    }
+    return ans;
+}
+
 }   // namespace
 
 
@@ -631,6 +699,23 @@ RichiTargetStatMap stats_richi_target_condition(const MjlogGameContainer &contai
     build_condition_queries(queries, keys);
     return run_target_queries(container, queries, keys);
 }
+
+
+#define DEFINE_RICHI_TARGET_WAIT_TYPE_STAT(func_name, builder)  \
+RichiTargetWaitTypeStatMap func_name(const MjlogGameContainer &container)  \
+{  \
+    vector<RichiTargetQuery> queries;  \
+    vector<string> keys;  \
+    builder(queries, keys);  \
+    return run_target_wait_type_queries(container, queries, keys);  \
+}
+
+DEFINE_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_raw_wait_type, build_raw_queries)
+DEFINE_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_order_wait_type, build_order_queries)
+DEFINE_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_outer_wait_type, build_outer_queries)
+DEFINE_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_round_declare_wait_type, build_declare_queries)
+DEFINE_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_ura_wait_type, build_ura_queries)
+DEFINE_RICHI_TARGET_WAIT_TYPE_STAT(stats_richi_target_condition_wait_type, build_condition_queries)
 
 
 }   // namespace Hasaki

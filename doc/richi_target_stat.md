@@ -15,6 +15,8 @@
 
 > outer 的 X→target 覆盖 `2/3/5/0>1`、`3/4>2`、`4/5/0>3`、`5/0>4`；target 4 使用 `non_suji_4` + `half_suji_4a` + `half_suji_4b` + `double_suji_4` 四组。
 
+另有六个 `*_wait_type` 入口，key 与上述基础入口相同，见第 10 节。
+
 每条输出 `RichiTargetStat`：分母 / 分子 / 比率；`param1` 为 first 的平均切出巡目（无 first 时省略）。
 
 ## 2. 口径
@@ -73,7 +75,8 @@ bin/tenhou_paipu_parser.exe stats <数据目录> output/output.json hskmjlog
 python tool/print_richi_target_table.py output/output.json
 ```
 
-脚本读 `output.json` 里上述六个条目，打印 markdown 表格：数值为百分数、保留 2 位；
+脚本读 `output.json` 里六个基础条目和六个 `*_wait_type` 条目，打印 markdown 表格：
+基础表数值为百分数、保留 2 位；wait_type 表为绝对听率、保留 1 位；
 标准误用 Agresti-Coull 估计（k=0 时不会退化），按 SE>0.5 / >1 / >2 标 `*` / `**` / `***`；
 空单元格表示该组合与断言矛盾。
 
@@ -122,3 +125,34 @@ python tool/print_richi_target_table.py output/output.json
 - 11 × 13 = 143 个格子，实际生成 **116 个 key**（其余被断言矛盾过滤）。
 - “打过”包括立直宣言牌；同一手牌可以同时满足多行（重叠率很高，正常）。
 - 数值为立直时待牌包含目标的听率（危险度），不是实际放铳率。
+
+## 10. 听牌类型（`*_wait_type`）
+
+六个基础入口各有一个 `_wait_type` 版本，key 与基础入口相同；每条输出 `denominator` 和七类计数：
+
+```
+two_sided / three_sided / shanpon / tanki_a / tanki_b / bad / composite
+```
+
+即：两面 / 三面 / 双碰 / 单骑A / 单骑B / 愚型 / 复合型。
+
+分类只看完整的等待集合和 `HaiMsg.all_hai`，不判断振听、实际和牌或字牌结构：
+
+- **两面**：等待集合恰为同花色 `X, X+3`，且：
+  - 手牌含 `X+1, X+2`，减 2 张后按 `a0/a2` 通过；或
+  - 多面单骑：手牌含 `X` 和 `X+3`，分别各减 1 张后剩余 12 张全 3n（`a0`），两张都通过。
+- **三面**：等待集合恰为同花色 `X, X+3, X+6`，且：
+  - 手牌含 `X+1..X+5`，减 5 张后按 `a0/a2` 通过；或
+  - 多面单骑：手牌含三张待牌，分别各减 1 张后剩余 12 张全 3n，三张都通过。
+- **双碰**：两个待牌各至少 2 枚；各减 2 枚后剩余 9 张全 3n。
+- **单骑A**：单张待牌，且七对/国士单骑成立；两杯口也归 A。
+- **单骑B**：单张待牌，手牌含该牌，减 1 张后剩余 12 张全 3n。
+- **愚型**：其余单张待牌。
+- **复合型**：其余；国士 13 面归复合型。
+- 空等待集合返回 `INVALID`，正常数据中不应出现。
+
+出表时：
+
+- 原听率表保留；
+- `*_wait_type` 表每个格子为 `a/b/c/d/e/f/g`，即七类样本数 / `denominator` 的绝对听率（%），保留 1 位小数；
+- 有效但七类全 0 的格子填 `0`。
