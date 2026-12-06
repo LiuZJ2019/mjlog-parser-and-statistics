@@ -2,6 +2,8 @@
 #include <chrono>
 #include <fstream>
 #include <filesystem>   // 新增：用于路径校验与拼接
+#include <cstdint>
+#include <vector>
 #include "parser/mjlog_tenpai.h"
 #include "parser/mjlog_stats_algorithm.h"
 #include "parser/mjlog_stats_algorithm_richi_target.h"
@@ -13,16 +15,17 @@ using namespace Hasaki;
 namespace fs = std::filesystem;  // 别名，方便使用
 
 
-MjlogGameContainer load_main_data(const string &path, const string &suffix)
+MjlogGameContainer load_main_data(const vector<string> &paths, const string &suffix)
 {
     auto load_start = steady_clock::now();
 
-    // 修正：使用传入的 path 和 suffix，不再硬编码路径
-    auto name2path = Hasaki::getAllPath(path, suffix);
     auto container = MjlogGameContainer();
-    for (auto &[filename, full_path] : name2path) {
-        deque<uint8_t> q_ = Hasaki::load_hskmjlog(full_path);
-        container.read_bytes(q_);
+    for (const auto &path: paths) {
+        auto name2path = Hasaki::getAllPath(path, suffix);
+        for (auto &[filename, full_path]: name2path) {
+            deque<uint8_t> q_ = Hasaki::load_hskmjlog(full_path);
+            container.read_bytes(q_);
+        }
     }
 
     cout << "Data loaded success. Games: " << container.m_games.size() << endl;
@@ -30,6 +33,18 @@ MjlogGameContainer load_main_data(const string &path, const string &suffix)
     auto load_us = duration_cast<microseconds>(load_end - load_start).count();
     cout << "Data load time: " << (load_us / 1'000'000.0) << "s" << endl;
     return container;
+}
+
+
+bool write_json_file(const JsonContainer &jsonContainer, const string &path)
+{
+    ofstream ofs(path);
+    if (!ofs.is_open()) {
+        cerr << "Error: cannot open output json: " << path << endl;
+        return false;
+    }
+    ofs << jsonContainer.to_json_string() << endl;
+    return true;
 }
 
 
@@ -223,11 +238,7 @@ void do_stats_algorithm(const MjlogGameContainer &container, const string &path)
     cout << "do_stats_algorithm success. Algorithm: " << jsonContainer.all_data.size() << endl;
     cout << "do_stats_algorithm time: " << (stats_us / 1'000'000.0) << "s" << endl;
 
-    ofstream ofs(path);
-    if (ofs.is_open()) {
-        ofs << jsonContainer.to_json_string() << endl;
-        ofs.close();
-    }
+    write_json_file(jsonContainer, path);
 }
 
 
@@ -237,7 +248,8 @@ int main(int argc, char* argv[])
     if (argc < 2) {
         cerr << "Usage:\n"
              << "  " << argv[0] << " preprocess <input_dir> <output_dir> [check=true|false]\n"
-             << "  " << argv[0] << " stats <input_dir> <output_json> [suffix=hskmjlog|xml]\n";
+             << "  " << argv[0] << " stats <input_dir> <output_json> [suffix=hskmjlog|xml]\n"
+             << "  " << argv[0] << " stats_ura_turn <turn> <output_json> <input_dir> [input_dir ...]\n";
         return -1;
     }
 
@@ -299,9 +311,55 @@ int main(int argc, char* argv[])
             return -1;
         }
 
-        auto container = load_main_data(input_dir, "." + suffix);
+        auto container = load_main_data(vector<string>{input_dir}, "." + suffix);
         ten_pai_check_preprocess();
         do_stats_algorithm(container, output_json);
+    }
+    else if (mode == "stats_ura_turn") {
+        if (argc < 5) {
+            cerr << "Error: stats_ura_turn requires <turn> <output_json> <input_dir> [input_dir ...].\n";
+            return -1;
+        }
+        int turn_int = 0;
+        try {
+            turn_int = stoi(argv[2]);
+        } catch (const exception &) {
+            turn_int = 0;
+        }
+        if (turn_int < 1 || turn_int > 12) {
+            cerr << "Error: turn must be in [1, 12]: " << argv[2] << endl;
+            return -1;
+        }
+        const uint8_t richi_turn = static_cast<uint8_t>(turn_int);
+        const string output_json = argv[3];
+
+        vector<string> input_dirs;
+        for (int i = 4; i < argc; ++ i) {
+            fs::path input_path(argv[i]);
+            if (!fs::exists(input_path) || !fs::is_directory(input_path)) {
+                cerr << "Error: input directory does not exist: " << argv[i] << endl;
+                return -1;
+            }
+            input_dirs.emplace_back(argv[i]);
+        }
+        auto container = load_main_data(input_dirs, ".hskmjlog");
+
+        auto ura_start = steady_clock::now();
+        ten_pai_check_preprocess();
+        JsonContainer jsonContainer;
+        jsonContainer.add_data("stats_richi_target_ura", JsonOutputDataType::RICHI_TARGET_STAT,
+                               Hasaki::stats_richi_target_ura_turn(container, richi_turn));
+        jsonContainer.add_data("stats_richi_target_ura_wait_type", JsonOutputDataType::RICHI_TARGET_WAIT_TYPE_STAT,
+                               Hasaki::stats_richi_target_ura_wait_type_turn(container, richi_turn));
+        auto ura_end = steady_clock::now();
+        auto ura_us = duration_cast<microseconds>(ura_end - ura_start).count();
+
+        cout << "stats_ura_turn success. turn: " << turn_int
+             << ", time: " << (ura_us / 1'000'000.0) << "s" << endl;
+
+        if (!write_json_file(jsonContainer, output_json)) {
+            return -1;
+        }
     }
     else {
         cerr << "Unknown mode: " << mode << endl;

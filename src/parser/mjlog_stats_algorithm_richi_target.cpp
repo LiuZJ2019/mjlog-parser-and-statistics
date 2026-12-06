@@ -520,12 +520,12 @@ void build_declare_queries(vector<RichiTargetQuery> &queries, vector<string> &ke
 
 
 // 里筋：宣言牌 X 与目标牌 T 的关系（X = T + 4；T=1 时 X=5/0）
-//   pure = 宣言 X + 无筋T（不额外限制相邻牌）
+//   gap4 = 间4里筋：宣言 X + 无筋T（不额外限制相邻牌）
 //   noAB = 宣言 X + 无筋T + 早巡未打 A/B（A=T+1, B=T+2）
 //   cutA = 宣言 X + 无筋T + 早巡打过 A
 //   cutB = 宣言 X + 无筋T + 早巡打过 B
 //   all  = 全体无筋T（不限宣言牌）
-void build_ura_queries(vector<RichiTargetQuery> &queries, vector<string> &keys)
+void build_ura_queries(vector<RichiTargetQuery> &queries, vector<string> &keys, uint8_t richi_turn = 9)
 {
     struct UraPair {
         uint8_t decl;                       // 37 索引（9 = 赤5）
@@ -538,8 +538,9 @@ void build_ura_queries(vector<RichiTargetQuery> &queries, vector<string> &keys)
         {9, 4, 1, 2},                       // 0>1：赤5>1
         {5, 3, 2, 3},                       // 6>2：non_suji_2，相邻 3/4
         {6, 2, 3, 4},                       // 7>3：non_suji_3，相邻 4/5
+        {7, 1, 4, 5},                       // 8>4：non_suji_4，相邻 5/6
     };
-    static const char *cats[] = {"pure", "noAB", "cutA", "cutB", "all"};
+    static const char *cats[] = {"gap4", "noAB", "cutA", "cutB", "all"};
     for (const auto &p: pairs) {
         const auto &g = g_target_groups[p.group];
         const string prefix = "ura_" + hai_name(static_cast<int8_t>(p.decl)) + ">" +
@@ -549,7 +550,8 @@ void build_ura_queries(vector<RichiTargetQuery> &queries, vector<string> &keys)
             query.must_not_have = g.forbid;
             query.must_have = g.must;
             query.target = g.target;
-            if (c == 0) {                   // pure
+            query.exact_richi_turn = richi_turn;
+            if (c == 0) {                   // gap4
                 query.declaration = static_cast<int8_t>(p.decl);
             } else if (c == 1) {            // noAB
                 query.declaration = static_cast<int8_t>(p.decl);
@@ -689,6 +691,25 @@ RichiTargetStatMap stats_richi_target_ura(const MjlogGameContainer &container)
     vector<string> keys;
     build_ura_queries(queries, keys);
     return run_target_queries(container, queries, keys);
+}
+
+
+RichiTargetStatMap stats_richi_target_ura_turn(const MjlogGameContainer &container, uint8_t richi_turn)
+{
+    vector<RichiTargetQuery> queries;
+    vector<string> keys;
+    build_ura_queries(queries, keys, richi_turn);
+    return run_target_queries(container, queries, keys);
+}
+
+
+RichiTargetWaitTypeStatMap stats_richi_target_ura_wait_type_turn(
+        const MjlogGameContainer &container, uint8_t richi_turn)
+{
+    vector<RichiTargetQuery> queries;
+    vector<string> keys;
+    build_ura_queries(queries, keys, richi_turn);
+    return run_target_wait_type_queries(container, queries, keys);
 }
 
 

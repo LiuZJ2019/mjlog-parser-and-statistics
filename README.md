@@ -20,6 +20,22 @@
 
 ### 版本
 
+#### v1.3.4
+
+- 里筋统计新增 `8→4`（宣言 8、目标无筋 4，相邻 5/6）：
+  - `stats_richi_target_ura` 的 4 对 → 5 对，key 20 → 25
+  - `stats_richi_target_ura_wait_type` 同步扩为 25 key
+- “纯里筋”更名为“间4里筋”，key 后缀 `pure` → `gap4`（X = T + 4 的直观命名）
+- 新增指定立直巡目的里筋入口：
+  - `stats_richi_target_ura_turn(container, richi_turn)`
+  - `stats_richi_target_ura_wait_type_turn(container, richi_turn)`
+  - CLI `stats_ura_turn <turn> <output_json> <input_dir>...`，用于 6 巡等对照表
+- 算法总数仍为 109；`doc/richi_target_stat.md` 与 `tool/print_richi_target_table.py` 同步更新
+  （出表脚本新增 `--only ura` / `--ura-turn6` / `--output`）
+- 里筋出表改为二维表：行 = 对（5 对），列 = 口径（间4里筋 / 未打 A·B / 打过 A / 打过 B / 全体）；
+  `--ura-turn6` 可并列输出第 9 巡与第 6 巡
+- 外侧出表在“无X”和“1”之间新增“全巡”列：第 1–8 巡合并（按样本量加权）的听率
+
 #### v1.3.3
 
 - 新增立直目标牌“听牌类型”统计，六个入口各对应一个 `*_wait_type`：

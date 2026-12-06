@@ -10,7 +10,7 @@
 | `stats_richi_target_order` | × 手顺 | 先切 X 再切 Y（X 首次打出早于 Y） | 188 |
 | `stats_richi_target_outer` | × 外侧 | 第 1–8 巡切过 X，另加"从未打过 X"对照 | 234 |
 | `stats_richi_target_round_declare` | × 宣言牌 | 按立直宣言牌分组（1–9 + 赤5） | 103 |
-| `stats_richi_target_ura` | × 里筋 | 宣言 X 对目标 T（X=T+4）的 5 种口径 | 20 |
+| `stats_richi_target_ura` | × 里筋 | 宣言 X 对目标 T（X=T+4）的 5 种口径 | 25 |
 | `stats_richi_target_condition` | × 条件 | 打过 X 前提下的 raw 13 组 | 116 |
 
 > outer 的 X→target 覆盖 `2/3/5/0>1`、`3/4>2`、`4/5/0>3`、`5/0>4`；target 4 使用 `non_suji_4` + `half_suji_4a` + `half_suji_4b` + `double_suji_4` 四组。
@@ -80,8 +80,11 @@ python tool/print_richi_target_table.py output/output.json
 标准误用 Agresti-Coull 估计（k=0 时不会退化），按 SE>0.5 / >1 / >2 标 `*` / `**` / `***`；
 空单元格表示该组合与断言矛盾。
 
+`outer` 表在“无X”和“1”之间多一列 **全巡**：把第 1–8 巡的样本合并后计算，
+等价于按样本量加权的平均听率（key 不变，由出表脚本从 `t1–t8` 汇总）。
+
 重定向到文件时建议加 `-X utf8`（`python -X utf8 tool/print_richi_target_table.py ... > out.md`），
-否则 Windows 会按本地编码写出。
+否则 Windows 会按本地编码写出；也可以直接用 `--output out.md`（脚本内部以 UTF-8 写出）。
 
 `tool/stats.ipynb` 里有同源的绘图/分析代码，路径已按新位置改为 `../output/output.json`。
 
@@ -95,7 +98,7 @@ python tool/print_richi_target_table.py output/output.json
 
 ## 8. 里筋（`stats_richi_target_ura`）
 
-按“宣言牌 X 对目标牌 T”的四组关系，各取 5 种口径，共 20 个 key：
+按“宣言牌 X 对目标牌 T”的五组关系（X = T + 4），各取 5 种口径，共 25 个 key：
 
 | 对 | 宣言 X | 目标 T | 相邻 A/B |
 |---|---|---|---|
@@ -103,18 +106,23 @@ python tool/print_richi_target_table.py output/output.json
 | 0→1 | 赤5 | 1 | 2 / 3 |
 | 6→2 | 6 | 2 | 3 / 4 |
 | 7→3 | 7 | 3 | 4 / 5 |
+| 8→4 | 8 | 4 | 5 / 6 |
 
 | 口径 | key 后缀 | 断言 |
 |---|---|---|
-| 纯里筋 | `pure` | 宣言 X + 无筋T（等于 `round_declare` 的 `declX\|non_suji_T`） |
+| 间4里筋 | `gap4` | 宣言 X + 无筋T（等于 `round_declare` 的 `declX\|non_suji_T`） |
 | 未打 A/B | `noAB` | 宣言 X + 无筋T + 早巡未打 A、B |
 | 打过 A | `cutA` | 宣言 X + 无筋T + 早巡打过 A |
 | 打过 B | `cutB` | 宣言 X + 无筋T + 早巡打过 B |
 | 全体 | `all` | 不限宣言牌，全体无筋T（等于 `raw` 的 `non_suji_T`） |
 
-- “早巡”= 立直宣言前（本统计固定第 9 巡立直，即第 1–8 巡的切牌）。
+- “早巡”= 立直宣言前（常规统计固定第 9 巡立直，即第 1–8 巡的切牌）。
 - 数值为“立直时待牌包含目标”的比率（危险度/听率），**不是实际放铳率**。
-- 纯里筋的“无筋T”使用 `non_suji_T` 断言：T=1 时不包含 1/4，T=2 时不包含 2/5，T=3 时不包含 3/6。
+- 间4里筋的“无筋T”使用 `non_suji_T` 断言：T=1 时不包含 1/4，T=2 时不包含 2/5，T=3 时不包含 3/6，T=4 时不包含 4/7。
+- 另提供指定巡目入口 `stats_richi_target_ura_turn(container, richi_turn)`（及 `_wait_type` 版本），
+  用于生成如 6 巡立直的对照表；CLI 为 `stats_ura_turn <turn> <output_json> <input_dir>...`。
+- 出表为二维表：行 = 对（5 对），列 = 口径（间4里筋 / 未打 A·B / 打过 A / 打过 B / 全体）；
+  出表脚本的 `--ura-turn6` 可把第 6 巡的同一张表并列输出。
 
 ## 9. 条件（`stats_richi_target_condition`）
 

@@ -4,3 +4,4 @@ cmake-build-*/
 hskmjlog_data/
 .idea/
 output/
+__pycache__/
